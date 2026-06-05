@@ -89,13 +89,13 @@ BEGIN
     BEGIN
         BLOCK "040904e4"
         BEGIN
-            VALUE "CompanyName", "com.example" "\0"
-            VALUE "FileDescription", "notes" "\0"
+            VALUE "CompanyName", "com.quicknotes.note.apps" "\0"
+            VALUE "FileDescription", "Quick Notes" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
-            VALUE "InternalName", "notes" "\0"
-            VALUE "LegalCopyright", "Copyright (C) 2026 com.example. All rights reserved." "\0"
-            VALUE "OriginalFilename", "notes.exe" "\0"
-            VALUE "ProductName", "notes" "\0"
+            VALUE "InternalName", "Quick Notes" "\0"
+            VALUE "LegalCopyright", "Copyright (C) 2026 com.quicknotes.note.apps. All rights reserved." "\0"
+            VALUE "OriginalFilename", "quick_notes.exe" "\0"
+            VALUE "ProductName", "Quick Notes" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END
