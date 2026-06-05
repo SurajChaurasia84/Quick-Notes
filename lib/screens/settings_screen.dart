@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -102,6 +103,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   color: const Color(0xFFF5B041).withValues(alpha: 0.1),
                   shape: BoxShape.circle,
                 ),
+                child: const Icon(Icons.share_outlined, color: Color(0xFFF5B041)),
+              ),
+              title: const Text('Share App'),
+              trailing: const Icon(Icons.chevron_right, color: Colors.grey),
+              onTap: _shareApp,
+            ),
+            const Divider(height: 1, indent: 56),
+            ListTile(
+              leading: Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF5B041).withValues(alpha: 0.1),
+                  shape: BoxShape.circle,
+                ),
                 child: const Icon(Icons.help_outline, color: Color(0xFFF5B041)),
               ),
               title: const Text('Help & Support'),
@@ -148,6 +163,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
+  void _shareApp() {
+    SharePlus.instance.share(
+      ShareParams(
+        text: 'Hey! Check out Quick Notes, 100% offline and autosave to manage your notes and tasks. Download it here: https://play.google.com/store/apps/details?id=com.quicknotes.note.apps',
+        subject: 'Quick Notes App',
+      ),
+    );
+  }
 
   void _showHelpSupportDialog() {
     showDialog(
