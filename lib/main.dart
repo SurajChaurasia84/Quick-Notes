@@ -43,7 +43,7 @@ class _MyAppState extends State<MyApp> {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Notes & Tasks',
+      title: 'Quick Notes',
       debugShowCheckedModeBanner: false,
       themeMode: _themeMode,
       theme: ThemeData(
