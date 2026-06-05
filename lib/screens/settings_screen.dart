@@ -121,7 +121,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               title: const Text('Help & Support'),
               trailing: const Icon(Icons.chevron_right, color: Colors.grey),
-              onTap: _showHelpSupportDialog,
+              onTap: _contactSupport,
             ),
           ], cardBg),
 
@@ -172,41 +172,34 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  void _showHelpSupportDialog() {
-    showDialog(
-      context: context,
-      builder: (context) {
-        return AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-          title: const Text('Help & Support', style: TextStyle(fontWeight: FontWeight.bold)),
-          content: const Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Need assistance? Here is how to use the app:',
-                style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
-              ),
-              SizedBox(height: 10),
-              Text(
-                '• Adding items: Click the floating "+" button to add a new note or task.\n'
-                '• Editing notes: Simply click on any note card to modify it.\n'
-                '• Completing tasks: Click the checkbox next to any task.\n'
-                '• Deleting items: Long press on any card and confirm deletion.',
-                style: TextStyle(fontSize: 14, height: 1.5),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Got it'),
-            ),
-          ],
-        );
+  Future<void> _contactSupport() async {
+    final Uri emailLaunchUri = Uri(
+      scheme: 'mailto',
+      path: 'contact.appsinfo@gmail.com',
+      queryParameters: {
+        'subject': 'Quick Notes App - Support Inquiry',
       },
     );
+    try {
+      if (await canLaunchUrl(emailLaunchUri)) {
+        await launchUrl(emailLaunchUri);
+      } else {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Could not launch email client.')),
+          );
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error: $e')),
+        );
+      }
+    }
   }
+
+
 
   Widget _buildSectionHeader(String title) {
     return Padding(
