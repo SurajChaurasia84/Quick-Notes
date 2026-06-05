@@ -116,7 +116,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       bottomNavigationBar: Padding(
         padding: const EdgeInsets.only(bottom: 24.0, top: 12.0),
         child: Text(
-          '© 2026 Notes & Tasks. All rights reserved.',
+          '© 2026 Quick Notes. All rights reserved.',
           textAlign: TextAlign.center,
           style: TextStyle(
             color: isDark ? Colors.grey[700] : Colors.grey[400],
@@ -128,7 +128,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Future<void> _launchPrivacyPolicy() async {
-    final url = Uri.parse('https://surajchaurasia84.github.io/Notes/');
+    final url = Uri.parse('https://surajchaurasia84.github.io/Quick-Notes/');
     try {
       if (await canLaunchUrl(url)) {
         await launchUrl(url, mode: LaunchMode.externalApplication);
