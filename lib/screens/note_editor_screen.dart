@@ -1180,6 +1180,8 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
                         ),
                         textCapitalization: TextCapitalization.sentences,
                       ),
+                      const Divider(height: 1),
+                      const SizedBox(height: 8),
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
