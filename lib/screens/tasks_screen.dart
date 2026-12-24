@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/task.dart';
 
@@ -327,6 +328,21 @@ class TasksScreenState extends State<TasksScreen> {
                     onTap: () {
                       Navigator.pop(sheetContext);
                       _togglePinTask(task);
+                    },
+                  ),
+                  ListTile(
+                    leading: Icon(Icons.share_outlined, color: itemColor),
+                    title: Text(
+                      'Share',
+                      style: TextStyle(color: itemColor),
+                    ),
+                    onTap: () {
+                      Navigator.pop(sheetContext);
+                      if (task.title.trim().isNotEmpty) {
+                        SharePlus.instance.share(
+                          ShareParams(text: task.title.trim()),
+                        );
+                      }
                     },
                   ),
                   ListTile(
