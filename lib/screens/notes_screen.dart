@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/note.dart';
 import '../utils/date_helper.dart';
+import '../utils/note_share_helper.dart';
 import '../utils/note_skins.dart';
 import '../utils/notification_service.dart';
 import 'note_editor_screen.dart';
@@ -190,6 +191,17 @@ class NotesScreenState extends State<NotesScreen> {
                     onTap: () {
                       Navigator.pop(sheetContext);
                       _togglePinNote(note);
+                    },
+                  ),
+                  ListTile(
+                    leading: Icon(Icons.share_outlined, color: itemColor),
+                    title: Text(
+                      'Share',
+                      style: TextStyle(color: itemColor),
+                    ),
+                    onTap: () {
+                      Navigator.pop(sheetContext);
+                      NoteShareHelper.showNoteShareOptionsSheet(context, note);
                     },
                   ),
                   ListTile(
