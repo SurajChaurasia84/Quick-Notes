@@ -320,6 +320,12 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         PopupMenuButton<String>(
           icon: Icon(Icons.more_vert, color: iconColor),
+          position: PopupMenuPosition.under,
+          offset: const Offset(-14, -4),
+          menuPadding: EdgeInsets.zero,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
           onSelected: (value) {
             if (value == 'settings') {
               _showSettings();
@@ -328,13 +334,9 @@ class _HomeScreenState extends State<HomeScreen> {
           itemBuilder: (context) => const [
             PopupMenuItem(
               value: 'settings',
-              child: Row(
-                children: [
-                  Icon(Icons.settings_outlined, size: 20),
-                  SizedBox(width: 12),
-                  Text('Settings'),
-                ],
-              ),
+              height: 50,
+              padding: EdgeInsets.symmetric(horizontal: 16),
+              child: Text('Settings'),
             ),
           ],
         ),
