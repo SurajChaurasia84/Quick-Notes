@@ -3,12 +3,14 @@ class Task {
   String title;
   bool isCompleted;
   DateTime timestamp;
+  bool isPinned;
 
   Task({
     required this.id,
     required this.title,
     this.isCompleted = false,
     required this.timestamp,
+    this.isPinned = false,
   });
 
   Map<String, dynamic> toJson() {
@@ -17,6 +19,7 @@ class Task {
       'title': title,
       'isCompleted': isCompleted,
       'timestamp': timestamp.toIso8601String(),
+      'isPinned': isPinned,
     };
   }
 
@@ -26,6 +29,7 @@ class Task {
       title: json['title'] as String,
       isCompleted: json['isCompleted'] as bool,
       timestamp: DateTime.parse(json['timestamp'] as String),
+      isPinned: json['isPinned'] as bool? ?? false,
     );
   }
 }
