@@ -499,6 +499,7 @@ class TasksScreenState extends State<TasksScreen> {
     final isDark = widget.isDarkMode;
     final isSelected = _selectedIds.contains(task.id);
     return Padding(
+      key: ValueKey(task.id),
       padding: const EdgeInsets.only(bottom: 8, left: 4, right: 4),
       child: Row(
         children: [
