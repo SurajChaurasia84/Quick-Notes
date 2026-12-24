@@ -1,9 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
@@ -12,6 +10,7 @@ import '../models/note.dart';
 import '../utils/note_skins.dart';
 import '../utils/notification_service.dart';
 import '../utils/rich_text_controller.dart';
+import 'image_preview_screen.dart';
 
 class _EditorSnapshot {
   final String title;
@@ -1032,130 +1031,24 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
     }
   }
 
-  void _showImagePreviewDialog({required bool saveOnly}) {
-    final repaintKey = GlobalKey();
-    final text = _buildPlainTextExport();
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+  void _openImagePreviewScreen({required bool saveOnly}) {
+    final serialized = _serializeBlocks();
     final skin = NoteSkins.getById(_skinId);
 
-    showDialog(
-      context: context,
-      builder: (dialogCtx) {
-        return Dialog(
-          backgroundColor: isDark ? const Color(0xFF141414) : Colors.white,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      'Image preview',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                        color: isDark ? Colors.white : Colors.black87,
-                      ),
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.close),
-                      onPressed: () => Navigator.pop(dialogCtx),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Flexible(
-                  child: SingleChildScrollView(
-                    child: RepaintBoundary(
-                      key: repaintKey,
-                      child: Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.all(20),
-                        decoration: skin.decoration(
-                          isDark: isDark,
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              text.isEmpty ? '(Empty note)' : text,
-                              style: TextStyle(
-                                fontSize: 14,
-                                height: 1.5,
-                                color: isDark ? Colors.white : Colors.black87,
-                              ),
-                            ),
-                            const SizedBox(height: 20),
-                            Align(
-                              alignment: Alignment.centerRight,
-                              child: Text(
-                                '${_formatDateOnly(DateTime.now())}\nQuick Notes',
-                                textAlign: TextAlign.right,
-                                style: TextStyle(
-                                  fontSize: 10,
-                                  color: isDark ? Colors.grey[500] : Colors.grey[600],
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 14),
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton.icon(
-                    onPressed: () async {
-                      final boundary = repaintKey.currentContext?.findRenderObject()
-                          as RenderRepaintBoundary?;
-                      if (boundary == null) return;
-                      final image = await boundary.toImage(pixelRatio: 2.5);
-                      final byteData = await image.toByteData(
-                        format: ui.ImageByteFormat.png,
-                      );
-                      if (byteData == null) return;
-                      final bytes = byteData.buffer.asUint8List();
-                      final dir = await getApplicationDocumentsDirectory();
-                      final file = File('${dir.path}/note_$_noteId.png');
-                      await file.writeAsBytes(bytes);
-
-                      if (!dialogCtx.mounted) return;
-                      Navigator.pop(dialogCtx);
-                      if (saveOnly) {
-                        if (mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text('Image saved to ${file.path}')),
-                          );
-                        }
-                      } else {
-                        await SharePlus.instance.share(
-                          ShareParams(files: [XFile(file.path)]),
-                        );
-                      }
-                    },
-                    icon: Icon(saveOnly ? Icons.download : Icons.share),
-                    label: Text(saveOnly ? 'Save Image' : 'Share Image'),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFFF5B041),
-                      foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ImagePreviewScreen(
+          noteId: _noteId,
+          title: _titleController.text.trim(),
+          content: serialized.content,
+          styleSpans: serialized.spans,
+          tableRows: _tableRows,
+          skin: skin,
+          dateLabel: _formatDateOnly(DateTime.now()),
+          saveOnly: saveOnly,
+        ),
+      ),
     );
   }
 
@@ -1731,9 +1624,9 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
               } else if (value == 'save_text') {
                 _saveAsTextFile();
               } else if (value == 'share_image') {
-                _showImagePreviewDialog(saveOnly: false);
+                _openImagePreviewScreen(saveOnly: false);
               } else if (value == 'save_image') {
-                _showImagePreviewDialog(saveOnly: true);
+                _openImagePreviewScreen(saveOnly: true);
               }
             },
             itemBuilder: (_) => const [
