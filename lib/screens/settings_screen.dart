@@ -77,7 +77,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               title: const Text('Version'),
               trailing: const Text(
-                '1.0.0',
+                '1.0.1',
                 style: TextStyle(color: Colors.grey, fontSize: 14),
               ),
             ),
@@ -219,7 +219,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Widget _buildSettingsGroup(List<Widget> children, Color cardBg) {
     return Container(
       decoration: BoxDecoration(
-        color: cardBg,
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
@@ -229,8 +228,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         ],
       ),
-      child: ClipRRect(
+      child: Material(
+        color: cardBg,
         borderRadius: BorderRadius.circular(16),
+        clipBehavior: Clip.antiAlias,
         child: Column(
           children: children,
         ),
