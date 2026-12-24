@@ -65,7 +65,7 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
   int _focusedBlockIndex = 0;
 
   Timer? _debounceTimer;
-  int _charCount = 0;
+  final ValueNotifier<int> _charCountNotifier = ValueNotifier<int>(0);
 
   late bool _isPinned;
   late bool _isBookmarked;
@@ -97,7 +97,7 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
 
     _loadBlocksFromText(n?.content ?? '', n?.styleSpans ?? []);
     final serialized = _serializeBlocks();
-    _charCount = serialized.content.length;
+    _charCountNotifier.value = serialized.content.length;
     _lastSnapshot = _EditorSnapshot(
       _titleController.text,
       serialized.content,
@@ -278,6 +278,7 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
     _saveNoteLocally();
     _titleController.removeListener(_onAnyContentChanged);
     _titleController.dispose();
+    _charCountNotifier.dispose();
     _clearBlocks();
     super.dispose();
   }
@@ -300,9 +301,7 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
     }
 
     if (mounted) {
-      setState(() {
-        _charCount = serialized.content.length;
-      });
+      _charCountNotifier.value = serialized.content.length;
     }
     _scheduleAutoSave();
   }
@@ -340,9 +339,8 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
     _loadBlocksFromText(snapshot.content, snapshot.spans);
     _lastSnapshot = snapshot;
     _isRestoringHistory = false;
-    setState(() {
-      _charCount = snapshot.content.length;
-    });
+    _charCountNotifier.value = snapshot.content.length;
+    setState(() {});
     _scheduleAutoSave();
   }
 
@@ -1083,11 +1081,14 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
                               color: isDark ? Colors.grey[400] : Colors.grey[600],
                             ),
                           ),
-                          Text(
-                            '$_charCount characters',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: isDark ? Colors.grey[400] : Colors.grey[600],
+                          ValueListenableBuilder<int>(
+                            valueListenable: _charCountNotifier,
+                            builder: (_, count, _) => Text(
+                              '$count characters',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: isDark ? Colors.grey[400] : Colors.grey[600],
+                              ),
                             ),
                           ),
                         ],
