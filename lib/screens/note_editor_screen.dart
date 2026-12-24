@@ -1,16 +1,13 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:path_provider/path_provider.dart';
-import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/note.dart';
+import '../utils/note_share_helper.dart';
 import '../utils/note_skins.dart';
 import '../utils/notification_service.dart';
 import '../utils/rich_text_controller.dart';
-import 'image_preview_screen.dart';
 
 class _EditorSnapshot {
   final String title;
@@ -915,140 +912,34 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
   }
 
   // --- Phase 4: Share & Save as Text / Image ---
-  String _buildPlainTextExport() {
-    final buf = StringBuffer();
-    final title = _titleController.text.trim();
-    if (title.isNotEmpty) {
-      buf.writeln(title);
-      buf.writeln();
-    }
-    final content = _serializeBlocks().content.trim();
-    if (content.isNotEmpty) {
-      buf.writeln(content);
-    }
-    return buf.toString().trim();
-  }
-
   void _showShareTextSheet() {
-    final text = _buildPlainTextExport();
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      builder: (sheetCtx) {
-        final isDark = Theme.of(sheetCtx).brightness == Brightness.dark;
-        final textColor = isDark ? Colors.white : Colors.black87;
-        return Material(
-          color: isDark ? const Color(0xFF1E1E1E) : Colors.white,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-          clipBehavior: Clip.antiAlias,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
-            child: SafeArea(
-              top: false,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    'Sharing text',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                      color: textColor,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Container(
-                    constraints: const BoxConstraints(maxHeight: 160),
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: isDark ? const Color(0xFF2C2C2C) : const Color(0xFFF5F5F5),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: SingleChildScrollView(
-                            child: Text(
-                              text.isEmpty ? '(Empty note)' : text,
-                              style: TextStyle(color: textColor, fontSize: 14),
-                            ),
-                          ),
-                        ),
-                        IconButton(
-                          icon: Icon(Icons.copy, size: 20, color: textColor),
-                          onPressed: () {
-                            Clipboard.setData(ClipboardData(text: text));
-                            Navigator.pop(sheetCtx);
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(content: Text('Copied to clipboard')),
-                            );
-                          },
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  ElevatedButton.icon(
-                    onPressed: () {
-                      Navigator.pop(sheetCtx);
-                      SharePlus.instance.share(ShareParams(text: text));
-                    },
-                    icon: const Icon(Icons.share),
-                    label: const Text('Share'),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFFF5B041),
-                      foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        );
-      },
+    NoteShareHelper.showShareTextSheet(
+      context,
+      title: _titleController.text,
+      content: _serializeBlocks().content,
     );
   }
 
-  Future<void> _saveAsTextFile() async {
-    final text = _buildPlainTextExport();
-    final dir = await getApplicationDocumentsDirectory();
-    final safeName = (_titleController.text.trim().isEmpty
-            ? 'note_$_noteId'
-            : _titleController.text.trim())
-        .replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
-    final file = File('${dir.path}/$safeName.txt');
-    await file.writeAsString(text);
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Saved text to ${file.path}')),
-      );
-    }
+  Future<void> _saveAsTextFile() {
+    return NoteShareHelper.saveAsTextFile(
+      context,
+      noteId: _noteId,
+      title: _titleController.text,
+      content: _serializeBlocks().content,
+    );
   }
 
   void _openImagePreviewScreen({required bool saveOnly}) {
     final serialized = _serializeBlocks();
-    final skin = NoteSkins.getById(_skinId);
-
-    Navigator.push(
+    NoteShareHelper.openImagePreviewScreen(
       context,
-      MaterialPageRoute(
-        builder: (_) => ImagePreviewScreen(
-          noteId: _noteId,
-          title: _titleController.text.trim(),
-          content: serialized.content,
-          styleSpans: serialized.spans,
-          tableRows: _tableRows,
-          skin: skin,
-          dateLabel: _formatDateOnly(DateTime.now()),
-          saveOnly: saveOnly,
-        ),
-      ),
+      noteId: _noteId,
+      title: _titleController.text,
+      content: serialized.content,
+      styleSpans: serialized.spans,
+      tableRows: _tableRows,
+      skinId: _skinId,
+      saveOnly: saveOnly,
     );
   }
 
