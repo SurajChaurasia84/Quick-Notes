@@ -369,6 +369,7 @@ class NotesScreenState extends State<NotesScreen> {
             : '');
 
     return Padding(
+      key: ValueKey(note.id),
       padding: const EdgeInsets.only(bottom: 8, left: 4, right: 4),
       child: Row(
         children: [
