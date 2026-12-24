@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import '../models/note.dart';
@@ -34,11 +35,13 @@ class ImagePreviewScreen extends StatefulWidget {
 }
 
 class _ImagePreviewScreenState extends State<ImagePreviewScreen> {
+  static const _mediaChannel = MethodChannel('com.quicknotes.note.apps/media');
   final GlobalKey _repaintKey = GlobalKey();
   bool _isExporting = false;
+  bool _isSaved = false;
 
   Future<void> _exportImage() async {
-    if (_isExporting) return;
+    if (_isExporting || _isSaved) return;
     setState(() => _isExporting = true);
     try {
       final boundary = _repaintKey.currentContext?.findRenderObject()
@@ -50,17 +53,27 @@ class _ImagePreviewScreenState extends State<ImagePreviewScreen> {
       if (byteData == null) return;
 
       final bytes = byteData.buffer.asUint8List();
-      final dir = await getApplicationDocumentsDirectory();
-      final file = File('${dir.path}/note_${widget.noteId}.png');
-      await file.writeAsBytes(bytes);
 
-      if (!mounted) return;
       if (widget.saveOnly) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Image saved to ${file.path}')),
-        );
-        Navigator.pop(context);
+        if (Platform.isAndroid) {
+          await _mediaChannel.invokeMethod('saveImageToGallery', {
+            'bytes': bytes,
+            'name': 'note_${widget.noteId}_${DateTime.now().millisecondsSinceEpoch}.png',
+          });
+        } else {
+          final dir = await getDownloadsDirectory() ??
+              await getApplicationDocumentsDirectory();
+          final file = File('${dir.path}/note_${widget.noteId}.png');
+          await file.writeAsBytes(bytes);
+        }
+        if (mounted) {
+          setState(() => _isSaved = true);
+        }
       } else {
+        final dir = await getTemporaryDirectory();
+        final file = File('${dir.path}/note_${widget.noteId}.png');
+        await file.writeAsBytes(bytes);
+        if (!mounted) return;
         await SharePlus.instance.share(
           ShareParams(files: [XFile(file.path)]),
         );
@@ -142,6 +155,13 @@ class _ImagePreviewScreenState extends State<ImagePreviewScreen> {
             fontWeight: FontWeight.bold,
             color: fgColor,
           ),
+        ),
+      );
+      widgets.add(const SizedBox(height: 8));
+      widgets.add(
+        Divider(
+          height: 1,
+          color: isDark ? Colors.grey[700] : Colors.grey[300],
         ),
       );
       widgets.add(const SizedBox(height: 12));
@@ -288,7 +308,6 @@ class _ImagePreviewScreenState extends State<ImagePreviewScreen> {
                   padding: const EdgeInsets.all(24),
                   decoration: widget.skin.decoration(
                     isDark: isDark,
-                    borderRadius: BorderRadius.circular(16),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -318,7 +337,7 @@ class _ImagePreviewScreenState extends State<ImagePreviewScreen> {
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 12),
               child: InkWell(
-                onTap: _isExporting ? null : _exportImage,
+                onTap: (_isExporting || _isSaved) ? null : _exportImage,
                 borderRadius: BorderRadius.circular(12),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
@@ -334,6 +353,12 @@ class _ImagePreviewScreenState extends State<ImagePreviewScreen> {
                             color: Color(0xFFF5B041),
                           ),
                         )
+                      else if (_isSaved)
+                        const Icon(
+                          Icons.check_circle,
+                          size: 20,
+                          color: Color(0xFFF5B041),
+                        )
                       else
                         Icon(
                           widget.saveOnly ? Icons.download : Icons.share_outlined,
@@ -342,11 +367,13 @@ class _ImagePreviewScreenState extends State<ImagePreviewScreen> {
                         ),
                       const SizedBox(width: 8),
                       Text(
-                        widget.saveOnly ? 'Save' : 'Share',
+                        _isSaved
+                            ? 'Saved'
+                            : (widget.saveOnly ? 'Save' : 'Share'),
                         style: TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w500,
-                          color: fgColor,
+                          color: _isSaved ? const Color(0xFFF5B041) : fgColor,
                         ),
                       ),
                     ],
