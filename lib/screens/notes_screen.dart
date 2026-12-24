@@ -3,26 +3,59 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/note.dart';
 import '../utils/date_helper.dart';
+import '../utils/note_skins.dart';
+import '../utils/notification_service.dart';
 import 'note_editor_screen.dart';
 
 class NotesScreen extends StatefulWidget {
   final VoidCallback onShowSettings;
   final bool isDarkMode;
+  final VoidCallback? onStateChanged;
 
   const NotesScreen({
     super.key,
     required this.onShowSettings,
     required this.isDarkMode,
+    this.onStateChanged,
   });
 
   @override
-  State<NotesScreen> createState() => _NotesScreenState();
+  State<NotesScreen> createState() => NotesScreenState();
 }
 
-class _NotesScreenState extends State<NotesScreen> {
+class NotesScreenState extends State<NotesScreen> {
   String _searchQuery = '';
-  final TextEditingController _searchController = TextEditingController();
+  bool _isSelectionMode = false;
+  final Set<String> _selectedIds = {};
   final List<Note> _notes = [];
+
+  bool get isSelectionMode => _isSelectionMode;
+  int get selectedCount => _selectedIds.length;
+  bool get isAllSelected {
+    final visible = _filteredNotes;
+    return visible.isNotEmpty && _selectedIds.length == visible.length;
+  }
+
+  void setSearchQuery(String query) {
+    setState(() {
+      _searchQuery = query;
+    });
+  }
+
+  void setSelectionMode(bool active) {
+    setState(() {
+      _isSelectionMode = active;
+      if (!active) {
+        _selectedIds.clear();
+      }
+    });
+    widget.onStateChanged?.call();
+  }
+
+  void toggleSelectAll() => _toggleSelectAll(_filteredNotes);
+  void pinSelected() => _pinSelectedNotes();
+  void deleteSelected() => _confirmDeleteSelectedNotes();
+  void openCreate() => _navigateToCreateNote();
 
   @override
   void initState() {
@@ -54,16 +87,30 @@ class _NotesScreenState extends State<NotesScreen> {
 
   @override
   void dispose() {
-    _searchController.dispose();
     super.dispose();
   }
 
   List<Note> get _filteredNotes {
-    if (_searchQuery.isEmpty) return _notes;
-    return _notes.where((note) {
-      return note.title.toLowerCase().contains(_searchQuery.toLowerCase()) ||
-          note.content.toLowerCase().contains(_searchQuery.toLowerCase());
-    }).toList();
+    final query = _searchQuery.trim().toLowerCase();
+    final notes = query.isEmpty
+        ? List<Note>.from(_notes)
+        : _notes.where((note) {
+            final inTitle = note.title.toLowerCase().contains(query);
+            final inContent = note.content.toLowerCase().contains(query);
+            final inChecklists = note.checklists.any(
+              (item) => item.text.toLowerCase().contains(query),
+            );
+            final inTable = note.tableRows.any(
+              (row) => row.any((cell) => cell.toLowerCase().contains(query)),
+            );
+            return inTitle || inContent || inChecklists || inTable;
+          }).toList();
+
+    notes.sort((a, b) {
+      if (a.isPinned == b.isPinned) return 0;
+      return a.isPinned ? -1 : 1;
+    });
+    return notes;
   }
 
   Future<void> _navigateToCreateNote() async {
@@ -86,6 +133,162 @@ class _NotesScreenState extends State<NotesScreen> {
     _loadNotes();
   }
 
+  void _togglePinNote(Note note) {
+    setState(() {
+      note.isPinned = !note.isPinned;
+    });
+    _saveNotes();
+  }
+
+  void _showNoteActionsSheet(Note note) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) {
+        final isDark = Theme.of(sheetContext).brightness == Brightness.dark;
+        final itemColor = isDark ? Colors.white : Colors.black87;
+        return Material(
+          color: isDark ? const Color(0xFF1E1E1E) : Colors.white,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          clipBehavior: Clip.antiAlias,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+            child: SafeArea(
+              top: false,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 40,
+                    height: 4,
+                    margin: const EdgeInsets.only(bottom: 12),
+                    decoration: BoxDecoration(
+                      color: isDark ? Colors.grey[700] : Colors.grey[300],
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                  ListTile(
+                    leading: Icon(Icons.open_in_new, color: itemColor),
+                    title: Text(
+                      'Open',
+                      style: TextStyle(color: itemColor),
+                    ),
+                    onTap: () {
+                      Navigator.pop(sheetContext);
+                      _navigateToEditNote(note);
+                    },
+                  ),
+                  ListTile(
+                    leading: Icon(
+                      note.isPinned ? Icons.push_pin_outlined : Icons.push_pin,
+                      color: itemColor,
+                    ),
+                    title: Text(
+                      note.isPinned ? 'Unpin' : 'Pin',
+                      style: TextStyle(color: itemColor),
+                    ),
+                    onTap: () {
+                      Navigator.pop(sheetContext);
+                      _togglePinNote(note);
+                    },
+                  ),
+                  ListTile(
+                    leading: Icon(Icons.delete_outline, color: itemColor),
+                    title: Text(
+                      'Delete',
+                      style: TextStyle(color: itemColor),
+                    ),
+                    onTap: () {
+                      Navigator.pop(sheetContext);
+                      _confirmDeleteNote(note);
+                    },
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  void _toggleSelection(String id) {
+    setState(() {
+      if (_selectedIds.contains(id)) {
+        _selectedIds.remove(id);
+      } else {
+        _selectedIds.add(id);
+      }
+    });
+    widget.onStateChanged?.call();
+  }
+
+  void _toggleSelectAll(List<Note> visibleNotes) {
+    setState(() {
+      if (_selectedIds.length == visibleNotes.length && visibleNotes.isNotEmpty) {
+        _selectedIds.clear();
+      } else {
+        _selectedIds
+          ..clear()
+          ..addAll(visibleNotes.map((n) => n.id));
+      }
+    });
+    widget.onStateChanged?.call();
+  }
+
+  void _pinSelectedNotes() {
+    if (_selectedIds.isEmpty) return;
+    final selected = _notes.where((n) => _selectedIds.contains(n.id)).toList();
+    final allPinned = selected.every((n) => n.isPinned);
+    setState(() {
+      for (final note in selected) {
+        note.isPinned = !allPinned;
+      }
+      _isSelectionMode = false;
+      _selectedIds.clear();
+    });
+    _saveNotes();
+    widget.onStateChanged?.call();
+  }
+
+  void _confirmDeleteSelectedNotes() {
+    if (_selectedIds.isEmpty) return;
+    final count = _selectedIds.length;
+    showDialog(
+      context: context,
+      builder: (context) {
+        return AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          title: Text('Delete $count ${count == 1 ? 'Note' : 'Notes'}?'),
+          content: Text('Are you sure you want to delete $count selected ${count == 1 ? 'note' : 'notes'}?'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () {
+                for (final id in _selectedIds) {
+                  NotificationService.instance.cancelNoteReminder(id);
+                }
+                setState(() {
+                  _notes.removeWhere((item) => _selectedIds.contains(item.id));
+                  _isSelectionMode = false;
+                  _selectedIds.clear();
+                });
+                _saveNotes();
+                widget.onStateChanged?.call();
+                Navigator.pop(context);
+              },
+              style: TextButton.styleFrom(foregroundColor: Colors.red),
+              child: const Text('Delete'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
   void _confirmDeleteNote(Note note) {
     showDialog(
       context: context,
@@ -101,6 +304,7 @@ class _NotesScreenState extends State<NotesScreen> {
             ),
             TextButton(
               onPressed: () {
+                NotificationService.instance.cancelNoteReminder(note.id);
                 setState(() {
                   _notes.removeWhere((item) => item.id == note.id);
                 });
@@ -118,72 +322,7 @@ class _NotesScreenState extends State<NotesScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = widget.isDarkMode;
-    final scaffoldBg = Theme.of(context).scaffoldBackgroundColor;
-
-    return Scaffold(
-      backgroundColor: scaffoldBg,
-      appBar: AppBar(
-        title: const Text('Notes'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.settings_outlined),
-            onPressed: widget.onShowSettings,
-          ),
-          const SizedBox(width: 8),
-        ],
-      ),
-      body: Column(
-        children: [
-          Container(
-            margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF2C2C2C) : const Color(0xFFECECEC),
-              borderRadius: BorderRadius.circular(28),
-            ),
-            child: TextField(
-              controller: _searchController,
-              onChanged: (value) {
-                setState(() {
-                  _searchQuery = value;
-                });
-              },
-              decoration: InputDecoration(
-                hintText: 'Search notes',
-                prefixIcon: Icon(
-                  Icons.search,
-                  color: isDark ? Colors.grey[400] : Colors.grey[600],
-                ),
-                suffixIcon: _searchQuery.isNotEmpty
-                    ? IconButton(
-                        icon: Icon(Icons.clear, color: isDark ? Colors.grey[400] : Colors.grey[600]),
-                        onPressed: () {
-                          setState(() {
-                            _searchQuery = '';
-                            _searchController.clear();
-                          });
-                          FocusScope.of(context).unfocus();
-                        },
-                      )
-                    : null,
-                border: InputBorder.none,
-                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-              ),
-            ),
-          ),
-          Expanded(
-            child: _buildNotesList(),
-          ),
-        ],
-      ),
-      floatingActionButton: FloatingActionButton(
-        heroTag: 'add_note_fab',
-        onPressed: _navigateToCreateNote,
-        backgroundColor: const Color(0xFFF5B041),
-        shape: const CircleBorder(),
-        child: const Icon(Icons.add, color: Colors.white, size: 28),
-      ),
-    );
+    return _buildNotesList();
   }
 
   Widget _buildNotesList() {
@@ -209,64 +348,148 @@ class _NotesScreenState extends State<NotesScreen> {
 
   Widget _buildNoteCard(Note note) {
     final isDark = widget.isDarkMode;
-    return Container(
-      margin: const EdgeInsets.only(bottom: 8, left: 4, right: 4),
-      decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E1E1E) : Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.03),
-            blurRadius: 6,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(12),
-          onTap: () => _navigateToEditNote(note),
-          onLongPress: () => _confirmDeleteNote(note),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  note.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                    color: isDark ? Colors.white : Colors.black87,
-                  ),
-                ),
-                if (note.content.isNotEmpty) ...[
-                  const SizedBox(height: 4),
-                  Text(
-                    note.content,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: isDark ? Colors.grey[400] : Colors.grey[600],
-                    ),
+    final isSelected = _selectedIds.contains(note.id);
+    final skin = NoteSkins.getById(note.skinId);
+    final previewText = note.content.isNotEmpty
+        ? note.content
+        : (note.checklists.isNotEmpty
+            ? '${note.checklists.first.isChecked ? "☑" : "☐"} ${note.checklists.first.text}'
+            : '');
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8, left: 4, right: 4),
+      child: Row(
+        children: [
+          if (_isSelectionMode)
+            Checkbox(
+              value: isSelected,
+              activeColor: const Color(0xFFF5B041),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(4),
+              ),
+              onChanged: (_) => _toggleSelection(note.id),
+            ),
+          Expanded(
+            child: Container(
+              decoration: skin.decoration(
+                isDark: isDark,
+                borderRadius: BorderRadius.circular(12),
+              ).copyWith(
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.03),
+                    blurRadius: 6,
+                    offset: const Offset(0, 2),
                   ),
                 ],
-                const SizedBox(height: 6),
-                Text(
-                  formatTimestamp(note.timestamp),
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: isDark ? Colors.grey[600] : Colors.grey[400],
+              ),
+              child: Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: () {
+                    if (_isSelectionMode) {
+                      _toggleSelection(note.id);
+                    } else {
+                      _navigateToEditNote(note);
+                    }
+                  },
+                  onLongPress: () {
+                    if (_isSelectionMode) {
+                      _toggleSelection(note.id);
+                    } else {
+                      _showNoteActionsSheet(note);
+                    }
+                  },
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                note.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
+                                  color: isDark ? Colors.white : Colors.black87,
+                                ),
+                              ),
+                            ),
+                            if (note.isPinned) ...[
+                              const SizedBox(width: 8),
+                              const Icon(
+                                Icons.push_pin,
+                                size: 16,
+                                color: Color(0xFFF5B041),
+                              ),
+                            ],
+                          ],
+                        ),
+                        if (previewText.isNotEmpty) ...[
+                          const SizedBox(height: 4),
+                          Text(
+                            previewText,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: isDark ? Colors.grey[400] : Colors.grey[600],
+                            ),
+                          ),
+                        ],
+                        const SizedBox(height: 6),
+                        Row(
+                          children: [
+                            Text(
+                              formatTimestamp(note.timestamp),
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: isDark ? Colors.grey[500] : Colors.grey[500],
+                              ),
+                            ),
+                            if (note.isBookmarked) ...[
+                              const SizedBox(width: 6),
+                              const Icon(
+                                Icons.bookmark,
+                                size: 13,
+                                color: Color(0xFFF5B041),
+                              ),
+                            ],
+                            if (note.reminderAt != null) ...[
+                              const SizedBox(width: 6),
+                              Icon(
+                                Icons.alarm,
+                                size: 13,
+                                color: note.reminderAt!.isBefore(DateTime.now())
+                                    ? Colors.grey
+                                    : const Color(0xFFF5B041),
+                              ),
+                            ],
+                            if (note.checklists.isNotEmpty ||
+                              note.content.contains('☐ ') ||
+                              note.content.contains('☑ ')) ...[
+                              const SizedBox(width: 6),
+                              Icon(
+                                Icons.check_circle_outline,
+                                size: 13,
+                                color: isDark ? Colors.grey[400] : Colors.grey[600],
+                              ),
+                            ],
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-              ],
+              ),
             ),
           ),
-        ),
+        ],
       ),
     );
   }
